@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Euler Method Step-by-Step Visualizer</title>
+    <!-- Load Chart.js for graphing and math.js for equation parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .input-group { display: flex; flex-direction: column; }
+        input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .buttons { margin-top: 10px; display: flex; gap: 10px; }
+        button { padding: 10px 20px; cursor: pointer; border: none; border-radius: 4px; background: #007bff; color: white; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        button.reset { background: #6c757d; }
+        #chart-container { position: relative; height: 400px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background-color: #f8f9fa; }
+        .formula { background: #e9ecef; padding: 10px; border-radius: 4px; font-family: monospace; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Euler Method Visualizer</h1>
+    <p>Approximate the solution to <b>dy/dx = f(x, y)</b> step-by-step.</p>
+
+    <div class="controls">
+        <div class="input-group">
+            <label>Differential Equation f(x, y):</label>
+            <input type="text" id="equation" value="x + y" placeholder="e.g., x + y">
+        </div>
+        <div class="input-group">
+            <label>Step Size (h):</label>
+            <input type="number" id="h" value="0.5" step="0.1">
+        </div>
+        <div class="input-group">
+            <label>Initial x (x₀):</label>
+            <input type="number" id="x0" value="0">
+        </div>
+        <div class="input-group">
+            <label>Initial y (y₀):</label>
+            <input type="number" id="y0" value="1">
+        </div>
+    </div>
+
+    <div class="formula" id="formula-display">
+        Next step: y<sub>n+1</sub> = y<sub>n</sub> + h · f(x<sub>n</sub>, y<sub>n</sub>)
+    </div>
+
+    <div class="buttons">
+        <button onclick="nextStep()">Next Step</button>
+        <button class="reset" onclick="resetSim()">Reset</button>
+    </div>
+
+    <div id="chart-container">
+        <canvas id="eulerChart"></canvas>
+    </div>
+
+    <h3>Step History</h3>
+    <table id="stepTable">
+        <thead>
+            <tr>
+                <th>Step (n)</th>
+                <th>x<sub>n</sub></th>
+                <th>y<sub>n</sub></th>
+                <th>f(x<sub>n</sub>, y<sub>n</sub>) (Slope)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Steps will be injected here -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+    let chart;
+    let currentX, currentY, h, stepCount;
+    let dataPoints = [];
+
+    function init() {
+        currentX = parseFloat(document.getElementById('x0').value);
+        currentY = parseFloat(document.getElementById('y0').value);
+        h = parseFloat(document.getElementById('h').value);
+        stepCount = 0;
+        dataPoints = [{x: currentX, y: currentY}];
+        
+        const ctx = document.getElementById('eulerChart').getContext('2d');
+        if (chart) chart.destroy();
+        
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [{
+                    label: 'Euler Approximation',
+                    data: dataPoints,
+                    borderColor: '#007bff',
+                    backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                    fill: false,
+                    tension: 0,
+                    showLine: true,
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { type: 'linear', position: 'bottom', title: { display: true, text: 'x' } },
+                    y: { title: { display: true, text: 'y' } }
+                }
+            }
+        });
+
+        document.querySelector('#stepTable tbody').innerHTML = '';
+        addTableRow(stepCount, currentX, currentY, "-");
+    }
+
+    function nextStep() {
+        const eqStr = document.getElementById('equation').value;
+        h = parseFloat(document.getElementById('h').value);
+
+        try {
+            // Calculate slope f(x, y) at current point
+            const slope = math.evaluate(eqStr, { x: currentX, y: currentY });
+            
+            // Euler Formula: y_next = y_curr + h * f(x, y)
+            const nextY = currentY + (h * slope);
+            const nextX = currentX + h;
+
+            // Update variables
+            currentX = nextX;
+            currentY = nextY;
+            stepCount++;
+
+            // Update Graph
+            dataPoints.push({ x: currentX, y: currentY });
+            chart.update();
+
+            // Update Table
+            addTableRow(stepCount, currentX.toFixed(4), currentY.toFixed(4), slope.toFixed(4));
+        } catch (err) {
+            alert("Error in equation: " + err.message);
+        }
+    }
+
+    function addTableRow(n, x, y, slope) {
+        const tbody = document.querySelector('#stepTable tbody');
+        const row = `<tr><td>${n}</td><td>${x}</td><td>${y}</td><td>${slope}</td></tr>`;
+        tbody.innerHTML += row;
+    }
+
+    function resetSim() {
+        init();
+    }
+
+    // Initialize on load
+    window.onload = init;
+</script>
+
+</body>
+</html>
